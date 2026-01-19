@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Multilingual Alphabet Soup</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background-color: #f4f4f4;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    .top-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 10px;
+      margin-bottom: 20px;
+    }
+    select, button {
+      padding: 10px;
+      font-size: 18px;
+    }
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(10, 40px);
+      gap: 5px;
+    }
+    .letter {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #fff;
+      border: 1px solid #000;
+      cursor: pointer;
+      font-size: 20px;
+    }
+    .selected {
+      background-color: #ffd54f !important;
+    }
+    .found {
+      background-color: #90ee90 !important;
+    }
+    .shared {
+      background-color: #add8e6 !important;
+    }
+    #word-list {
+      margin-top: 20px;
+      max-width: 80%;
+      text-align: center;
+    }
+    #words-to-find {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    #words-to-find li {
+      font-size: 16px;
+      padding: 4px 8px;
+      background-color: #e0e0e0;
+      border-radius: 4px;
+    }
+    #custom-words {
+      width: 80%;
+      max-width: 500px;
+      height: 80px;
+      margin: 10px;
+      font-size: 16px;
+    }
+    #instructions {
+      margin: 0 20px;
+      max-width: 600px;
+      font-size: 14px;
+      color: #333;
+      text-align: center;
+    }
+    @media (max-width: 600px) {
+      #grid {
+        grid-template-columns: repeat(8, 30px);
+      }
+      .letter {
+        width: 30px;
+        height: 30px;
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Multilingual Alphabet Soup</h1>
+
+  <div class="top-controls">
+    <select id="language-select">
+      <option value="en">English</option>
+      <option value="es">Spanish</option>
+      <option value="hi">Hindi</option>
+      <option value="ru">Russian</option>
+      <option value="de">German</option>
+    </select>
+
+    <button id="audio-toggle">🔊 Audio: ON</button>
+    <button id="check-word">✔️ Check Word</button>
+  </div>
+
+  <div id="grid"></div>
+
+  <div id="word-list">
+    <h3>Words to Find:</h3>
+    <ul id="words-to-find"></ul>
+  </div>
+
+  <textarea id="custom-words" placeholder="Enter up to 20 words, separated by commas..."></textarea>
+  <button id="submit-word">Create New Board</button>
+
+  <div id="instructions">
+    <p>To create your own word soup, enter up to 20 words separated by commas (no spaces). Max word length is 10 characters. Example: <em>apple,car,dog,tree,school</em>. Then click "Create New Board" to reset the board using your words.</p>
+  </div>
+
+  <script>
+    const alphabet = {
+      en: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      es: 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ',
+      hi: 'अआइईउऊऋएऐओऔकखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसह',
+      ru: 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ',
+      de: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß'
+    };
+
+    const words = {
+      en: ['APPLE', 'HOUSE', 'CAT', 'DOG', 'FISH', 'CAR', 'TREE', 'WATER', 'BIRD', 'CHAIR'],
+      es: ['CASA', 'GATO', 'PERRO', 'ARBOL', 'CIELO', 'AGUA', 'FLOR', 'CAMINO', 'SOL', 'LUNA'],
+      hi: ['घर', 'बिल्ली', 'कुत्ता', 'वृक्ष', 'आकाश', 'पानी', 'फूल', 'रास्ता', 'सूरज', 'चाँद'],
+      ru: ['ДОМ', 'КОШКА', 'СОБАКА', 'ДЕРЕВО', 'НЕБО', 'ВОДА', 'ЦВЕТОК', 'ДОРОГА', 'СОЛНЦЕ', 'ЛУНА'],
+      de: ['HAUS', 'KATZE', 'HUND', 'BAUM', 'HIMMEL', 'WASSER', 'BLUME', 'WEG', 'SONNE', 'MOND']
+    };
+
+    const directions = [
+      { dx: 1, dy: 0 },   // right
+      { dx: -1, dy: 0 },  // left
+      { dx: 0, dy: 1 },   // down
+      { dx: 0, dy: -1 },  // up
+      { dx: 1, dy: 1 },   // down-right
+      { dx: -1, dy: -1 }, // up-left
+      { dx: 1, dy: -1 },  // up-right
+      { dx: -1, dy: 1 }   // down-left
+    ];
+
+    const grid = document.getElementById('grid');
+    const languageSelect = document.getElementById('language-select');
+    const wordListElement = document.getElementById('words-to-find');
+    const audioToggle = document.getElementById('audio-toggle');
+    const checkButton = document.getElementById('check-word');
+    const customWordsInput = document.getElementById('custom-words');
+
+    let selectedLanguage = 'en';
+    const selectedLetters = [];
+    const selectedTiles = [];
+    let selectedWord = '';
+    const foundWords = new Set();
+    let audioEnabled = true;
+    let currentWordList = [...words[selectedLanguage]];
+
+    function speak(text) {
+      if (!audioEnabled) return;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = selectedLanguage;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function markWordFound(word) {
+      const items = document.querySelectorAll('#words-to-find li');
+      items.forEach(li => {
+        if (li.dataset.word === word) {
+          li.style.textDecoration = 'line-through';
+          li.style.color = 'gray';
+        }
+      });
+    }
+
+    function selectLetter(letter, tile) {
+      const index = selectedTiles.indexOf(tile);
+      if (index > -1) {
+        selectedTiles.splice(index, 1);
+        selectedLetters.splice(index, 1);
+        tile.classList.remove('selected', 'shared');
+      } else {
+        selectedTiles.push(tile);
+        selectedLetters.push(letter);
+        if (tile.classList.contains('found')) {
+          tile.classList.add('shared');
+        } else {
+          tile.classList.add('selected');
+        }
+      }
+      selectedWord = selectedLetters.join('');
+    }
+
+    function renderWordList(list) {
+      wordListElement.innerHTML = '';
+      list.forEach(word => {
+        const li = document.createElement('li');
+        li.innerText = word;
+        li.dataset.word = word;
+        wordListElement.appendChild(li);
+      });
+    }
+
+    function placeWordsInGrid(gridArray, wordList, width = 10, height = 10) {
+      const successfullyPlaced = [];
+      wordList.forEach(word => {
+        let placed = false;
+        let attempts = 0;
+
+        while (!placed && attempts < 100) {
+          const dir = directions[Math.floor(Math.random() * directions.length)];
+          const maxRow = dir.dy >= 0 ? height - word.length : height;
+          const maxCol = dir.dx >= 0 ? width - word.length : width;
+          const startRow = Math.floor(Math.random() * maxRow);
+          const startCol = Math.floor(Math.random() * maxCol);
+
+          let fits = true;
+          const positions = [];
+
+          for (let i = 0; i < word.length; i++) {
+            const row = startRow + dir.dy * i;
+            const col = startCol + dir.dx * i;
+            if (row < 0 || row >= height || col < 0 || col >= width) {
+              fits = false;
+              break;
+            }
+            const index = row * width + col;
+            if (gridArray[index] && gridArray[index] !== word[i]) {
+              fits = false;
+              break;
+            }
+            positions.push(index);
+          }
+
+          if (fits) {
+            for (let i = 0; i < word.length; i++) {
+              gridArray[positions[i]] = word[i];
+            }
+            placed = true;
+            successfullyPlaced.push(word);
+          }
+
+          attempts++;
+        }
+      });
+
+      return successfullyPlaced;
+    }
+
+    function loadGrid(language, wordList) {
+      grid.innerHTML = '';
+      const letters = alphabet[language];
+      let gridArray = new Array(100).fill(null);
+
+      const placedWords = placeWordsInGrid(gridArray, wordList);
+
+      for (let i = 0; i < gridArray.length; i++) {
+        if (!gridArray[i]) {
+          gridArray[i] = letters[Math.floor(Math.random() * letters.length)];
+        }
+      }
+
+      gridArray.forEach((letter, index) => {
+        const letterDiv = document.createElement('div');
+        letterDiv.className = 'letter';
+        letterDiv.innerText = letter;
+        letterDiv.dataset.index = index;
+        letterDiv.addEventListener('click', () => {
+          selectLetter(letter, letterDiv);
+          speak(letter);
+        });
+        grid.appendChild(letterDiv);
+      });
+
+      renderWordList(placedWords);
+      currentWordList = placedWords;
+    }
+
+    document.getElementById('submit-word').addEventListener('click', () => {
+      const input = customWordsInput.value.toUpperCase().replace(/\s+/g, '');
+      const customList = input.split(',').filter(w => w.length > 0).slice(0, 20);
+      if (customList.length > 0) {
+        foundWords.clear();
+        loadGrid(selectedLanguage, customList);
+      }
+    });
+
+    languageSelect.addEventListener('change', (e) => {
+      selectedLanguage = e.target.value;
+      foundWords.clear();
+      loadGrid(selectedLanguage, words[selectedLanguage]);
+    });
+
+    audioToggle.addEventListener('click', () => {
+      audioEnabled = !audioEnabled;
+      audioToggle.innerText = audioEnabled ? '🔊 Audio: ON' : '🔇 Audio: OFF';
+    });
+
+    checkButton.addEventListener('click', () => {
+      if (currentWordList.includes(selectedWord) && !foundWords.has(selectedWord)) {
+        speak(selectedWord);
+        foundWords.add(selectedWord);
+        markWordFound(selectedWord);
+        selectedTiles.forEach(tile => {
+          tile.classList.remove('selected', 'shared');
+          tile.classList.add('found');
+        });
+      } else {
+        selectedTiles.forEach(tile => tile.classList.remove('selected', 'shared'));
+      }
+      selectedLetters.length = 0;
+      selectedTiles.length = 0;
+      selectedWord = '';
+    });
+
+    loadGrid('en', words['en']);
+  </script>
+</body>
+</html>
